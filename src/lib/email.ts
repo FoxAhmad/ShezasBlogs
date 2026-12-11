@@ -228,3 +228,35 @@ export async function notifyOwnerOfBoardChange(
     `,
   });
 }
+
+// Someone opened the site. Goes to VISITOR_ALERT_EMAIL (falls back to the
+// default below) — separate from OWNER_EMAIL so it can be pointed elsewhere.
+const DEFAULT_VISITOR_ALERT_EMAIL = "ajeebahmad1703@gmail.com";
+
+export async function notifyVisitorOnline(info: {
+  path: string;
+  place: string;
+  device: string;
+  referrer: string;
+}): Promise<void> {
+  const to = (process.env.VISITOR_ALERT_EMAIL || DEFAULT_VISITOR_ALERT_EMAIL)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  await send({
+    to,
+    subject: "Someone is online on Sheza's Blogs",
+    html: `
+      <h2>Someone just came online 👋</h2>
+      <ul>
+        <li><strong>Page:</strong> ${escapeHtml(info.path)}</li>
+        <li><strong>From:</strong> ${escapeHtml(info.place)}</li>
+        <li><strong>Device:</strong> ${escapeHtml(info.device)}</li>
+        <li><strong>Came from:</strong> ${escapeHtml(info.referrer)}</li>
+        <li><strong>Time:</strong> ${new Date().toUTCString()}</li>
+      </ul>
+      <p><a href="${siteUrl()}">Open the site</a></p>
+    `,
+  });
+}

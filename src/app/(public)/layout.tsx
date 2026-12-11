@@ -2,6 +2,7 @@ import { Fireflies } from "@/components/Fireflies";
 import { FloatingPlayer } from "@/components/FloatingPlayer";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { VisitNotifier } from "@/components/VisitNotifier";
 import { PageBackground } from "@/components/PageBackground";
 import { getAllSongs } from "@/lib/songs";
 
@@ -18,6 +19,7 @@ export default async function PublicLayout({
 
   return (
     <>
+      <VisitNotifier />
       <PageBackground />
       <Header />
       <main className="flex flex-1 flex-col">{children}</main>
