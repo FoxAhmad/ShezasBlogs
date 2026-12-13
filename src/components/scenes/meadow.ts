@@ -3,6 +3,36 @@ import { disc, hash, hexToRgb, mulberry32, noise2, pick, rect } from "./palette"
 import type { PixelSceneInstance } from "./riverSunset";
 import { createDissolver, type Layer } from "./seasonDissolve";
 import type { Season } from "./seasons";
+import { stand, type Atlas, type Look } from "./sprites";
+
+// Sprites from the karsiori CC0 packs (see sprites.ts), chosen per season.
+const LOOK: Record<Season, Look> = { summer: "none", autumn: "none", winter: "frost" };
+// small trees only: they sit on the far hills, so the sky stays open
+const TREES: Record<Season, string[]> = {
+  summer: ["tp-tree-5-green", "tp-tree-7-green", "tp-tree-11-green", "tp-tree-3-green", "tp-tree-7-green", "tp-tree-5-green"],
+  autumn: ["tp-tree-5-sandy-green", "tp-tree-3-sandy-green", "tp-tree-5-sandy-green", "tp-tree-3-sandy-green", "tp-tree-5-sandy-green", "tp-tree-3-sandy-green"],
+  winter: ["tp-tree-5-green", "tp-tree-7-green", "tp-tree-11-green", "tp-tree-3-green", "tp-tree-7-green", "tp-tree-5-green"],
+};
+const BUSHES: Record<Season, string[]> = {
+  summer: ["bp-bush-14-green", "bp-bush-2-green", "fp-bush-1-green", "bp-bush-4-green", "bp-bush-3-green", "fp-bush-1-warm-green", "bp-bush-7-green", "fp-bush-2-orange"],
+  autumn: ["bp-bush-14-red", "bp-bush-2-red", "fp-bush-1-red", "bp-bush-4-red", "bp-bush-3-red", "fp-bush-1-warm-green", "bp-bush-7-red", "fp-bush-2-orange"],
+  winter: ["bp-bush-14-green", "bp-bush-2-green", "bp-bush-1-green", "bp-bush-4-green", "bp-bush-3-green", "bp-bush-14-green", "bp-bush-7-green", "bp-bush-2-green"],
+};
+const SMALL: Record<Season, string[]> = {
+  summer: ["fp-flower-11-pink", "fp-flower-11-yellow", "fp-flower-12-pink", "fp-flower-12-yellow", "fp-flower-3-blue", "fp-flower-3-pink", "fp-flower-4-blue", "fp-flower-4-pink"],
+  autumn: ["fp-flower-11-yellow", "fp-flower-12-yellow", "fp-flower-11-pink", "fp-flower-3-red", "fp-flower-12-pink", "fp-flower-3-red"],
+  winter: ["fp-flower-11-pink", "fp-flower-12-yellow", "fp-flower-3-blue", "fp-flower-4-blue"],
+};
+const MID: Record<Season, string[]> = {
+  summer: ["fp-flower-1-blue", "fp-flower-1-yellow", "fp-flower-1-red", "fp-flower-1-colorful", "fp-flower-10-pink", "fp-flower-10-purple", "fp-flower-10-red"],
+  autumn: ["fp-flower-1-yellow", "fp-flower-1-red", "fp-flower-10-red", "fp-flower-1-yellow", "fp-flower-10-red"],
+  winter: [],
+};
+const NEAR: Record<Season, string[]> = {
+  summer: ["fp-flower-5-blue", "fp-flower-5-pink", "fp-flower-6-pink", "fp-flower-6-blue", "fp-flower-7-purple", "fp-flower-8-yellow", "fp-flower-8-pink", "fp-flower-9-yellow", "fp-flower-9-purple"],
+  autumn: ["fp-flower-5-orange", "fp-flower-6-orange", "fp-flower-7-orange", "fp-flower-8-orange", "fp-flower-8-yellow", "fp-flower-9-orange", "fp-flower-9-red", "fp-flower-9-yellow"],
+  winter: [],
+};
 
 // A quiet picnic in a flower meadow: a gingham blanket with a basket, a book,
 // a cup of tea and a sleeping-ish cat, with hills and little trees behind.
@@ -78,7 +108,7 @@ const CAT = [
 const CAT_COL: Record<string, string> = { o: "#e8913a", l: "#f6c987", d: "#a85a22", p: "#f2a0a8" };
 const EYE = "#2a1a14";
 
-export function createMeadow(W: number, H: number, initial: Season): PixelSceneInstance {
+export function createMeadow(W: number, H: number, initial: Season, atlas: Atlas | null = null): PixelSceneInstance {
   const u = H / 135;
   const sc = Math.max(1, Math.round(u)); // whole-number scale for small sprites
   const hz = Math.round(H * 0.4);
@@ -118,7 +148,9 @@ export function createMeadow(W: number, H: number, initial: Season): PixelSceneI
           const depth = (y - hz) / (H - hz);
           const s = 1 + depth * 2.2; // tufts get bigger toward the viewer
           const n = noise2(x / (5 * u * s), y / (3 * u * s));
-          const v = 1.2 + n * 2.2 + Math.pow(1 - depth, 3) * 1.5 - vg * 1.2;
+          // patches of sunlight falling through the leaves, brighter than the grass round them
+          const sun = noise2(x / (15 * u), y / (9 * u) + 9) > 0.63 && depth > 0.08 ? 1 : 0;
+          const v = 1.2 + n * 2.2 + Math.pow(1 - depth, 3) * 1.5 - vg * 1.2 + sun;
           rgb = GRA[pick(GRA.length, v, x, y)];
         }
         const o = (y * W + x) * 4;
@@ -143,12 +175,18 @@ export function createMeadow(W: number, H: number, initial: Season): PixelSceneI
       rect(c, x, near, 1, 1, P.hillNear[1]);
     }
     const rand = mulberry32(0x3ead0);
+    const farAt = (x: number) => Math.round(hz - u * (4 + 3 * Math.sin(x / (20 * u) + 1) + 2 * Math.sin(x / (7 * u) + 2)));
+    const trees = atlas ? TREES[S] : [];
     for (let i = 0; i < 9; i++) {
       const x = Math.round(W * (0.05 + 0.1 * i + rand() * 0.04));
-      const far = Math.round(hz - u * (4 + 3 * Math.sin(x / (20 * u) + 1) + 2 * Math.sin(x / (7 * u) + 2)));
+      const far = farAt(x);
       const r = Math.round(u * (4 + rand() * 4));
-      disc(c, x + 1, far - r + 2, r, P.tree[1]);
-      disc(c, x, far - r + 2, r, P.tree[0]);
+      const sp = atlas && trees.length ? atlas.get(trees[i % trees.length], LOOK[S]) : null;
+      if (sp && sp.width < W * 0.3) stand(c, sp, x, far + 3);
+      else if (!atlas) {
+        disc(c, x + 1, far - r + 2, r, P.tree[1]);
+        disc(c, x, far - r + 2, r, P.tree[0]);
+      }
     }
 
     // flowers: bigger and denser toward the viewer
@@ -171,6 +209,38 @@ export function createMeadow(W: number, H: number, initial: Season): PixelSceneI
           rect(c, x, y, 1, 1, P.flower[2]);
         }
       }
+    }
+
+    // sprite flowers, bushes and framing trees, drawn back to front
+    if (atlas) {
+      const sr = mulberry32(0x5ca77); // same seed every season, so things stay put when the season changes
+      const items: { y: number; cv: HTMLCanvasElement; x: number }[] = [];
+      const winter = S === "winter";
+      const clear = (x: number, y: number, w: number) =>
+        !(y > cy - 20 * u && y < cy + 17 * u && x > bx0 - w / 2 && x < bx1 + w / 2);
+      const add = (keys: string[], n: number, d0: number, d1: number, edge = 0) => {
+        if (!keys.length) return;
+        for (let i = 0; i < n; i++) {
+          const dx = sr();
+          const dd = sr();
+          const pick2 = sr();
+          const depth = d0 + dd * (d1 - d0);
+          const y = Math.round(hz + 4 + depth * (H - hz - 6));
+          // edge > 0 pushes things towards the left and right sides of the picture
+          const x = Math.round(edge ? (dx < 0.5 ? dx * 2 * W * edge : W - (dx - 0.5) * 2 * W * edge) : dx * W);
+          const cv = atlas.get(keys[Math.floor(pick2 * keys.length)], LOOK[S]);
+          if (!cv || cv.width > W * 0.34 || !clear(x, y, cv.width)) continue;
+          items.push({ y, cv, x });
+        }
+      };
+      const area = (W * H) / 61200; // 1 at 340 x 180
+      const k = winter ? 0.55 : 1;
+      add(BUSHES[S], 5, 0.02, 0.25);
+      add(SMALL[S], Math.round(48 * area * k), 0.22, 0.75);
+      add(MID[S], Math.round(18 * area * k), 0.42, 0.9);
+      add(NEAR[S], Math.round(9 * area), 0.72, 1);
+      add(BUSHES[S], 4, 0.6, 0.98, 0.2); // big bushes framing the bottom corners
+      items.sort((a, b) => a.y - b.y).forEach((it) => stand(c, it.cv, it.x, it.y));
     }
 
     // the blanket: gingham, with a soft shadow under it

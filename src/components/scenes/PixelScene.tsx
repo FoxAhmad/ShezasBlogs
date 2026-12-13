@@ -6,6 +6,7 @@ import { createForestPond } from "./forestPond";
 import { createMeadow } from "./meadow";
 import { createRiverSunset, type PixelSceneInstance } from "./riverSunset";
 import type { Season } from "./seasons";
+import { loadAtlas, type Atlas } from "./sprites";
 import { createWillow } from "./willowSeasons";
 
 const STILL_T = 3.2; // the moment drawn for visitors who prefer reduced motion
@@ -20,10 +21,15 @@ const FALLBACK: Record<SceneName, string> = {
   meadow: "linear-gradient(to bottom, #8fd0ee, #f2f6dc 40%, #6fa874 41%, #68a94a 70%, #46893f)",
 };
 
-function makeScene(scene: SceneName, W: number, H: number, season: Season): PixelSceneInstance {
+// How many art pixels tall each scene is. The scenes that use the packed
+// flower, bush and tree sprites run finer so those sprites stay small.
+const ROWS: Record<SceneName, number> = { "river-sunset": 140, willow: 140, meadow: 180, forest: 180 };
+const USES_SPRITES = (s: SceneName) => s === "meadow" || s === "forest";
+
+function makeScene(scene: SceneName, W: number, H: number, season: Season, atlas: Atlas | null): PixelSceneInstance {
   if (scene === "willow") return createWillow(W, H, season);
-  if (scene === "meadow") return createMeadow(W, H, season);
-  if (scene === "forest") return createForestPond(W, H, season);
+  if (scene === "meadow") return createMeadow(W, H, season, atlas);
+  if (scene === "forest") return createForestPond(W, H, season, atlas);
   return createRiverSunset(W, H);
 }
 
@@ -61,6 +67,9 @@ export function PixelScene({
     if (!el || !canvas || !ctx) return;
 
     let raf = 0;
+    let dead = false;
+    let atlas: Atlas | null = null;
+    let ready = !USES_SPRITES(scene); // sprite scenes wait for their art
     let last = 0;
     let visible = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,9 +84,9 @@ export function PixelScene({
       const dpr = window.devicePixelRatio || 1;
       const vw = el.clientWidth;
       const vh = el.clientHeight;
-      if (!vw || !vh) return;
-      // whole device pixels per art pixel; about 140 art pixels tall, 110 wide at least
-      const ds = Math.max(2, Math.round(Math.min((vh * dpr) / 140, (vw * dpr) / 110)));
+      if (!vw || !vh || !ready) return;
+      // whole device pixels per art pixel; about ROWS art pixels tall, 110 wide at least
+      const ds = Math.max(2, Math.round(Math.min((vh * dpr) / ROWS[scene], (vw * dpr) / 110)));
       const W = Math.ceil((vw * dpr) / ds);
       const H = Math.ceil((vh * dpr) / ds);
       canvas.width = W;
@@ -85,7 +94,7 @@ export function PixelScene({
       canvas.style.width = `${(W * ds) / dpr}px`;
       canvas.style.height = `${(H * ds) / dpr}px`;
       ctx.imageSmoothingEnabled = false;
-      inst.current = makeScene(scene, W, H, seasonRef.current);
+      inst.current = makeScene(scene, W, H, seasonRef.current, atlas);
       inst.current.setWeather?.({ rain: rainRef.current });
       paint(performance.now());
     };
@@ -114,10 +123,23 @@ export function PixelScene({
     };
     reduced.addEventListener("change", onMotion);
 
-    build();
+    if (ready) {
+      build();
+    } else {
+      // if the art cannot load, the scene still draws (without the sprites)
+      loadAtlas()
+        .catch(() => null)
+        .then((a) => {
+          if (dead) return;
+          atlas = a;
+          ready = true;
+          build();
+        });
+    }
     raf = requestAnimationFrame(loop);
 
     return () => {
+      dead = true;
       cancelAnimationFrame(raf);
       clearTimeout(timer);
       ro.disconnect();

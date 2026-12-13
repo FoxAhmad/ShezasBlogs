@@ -3,6 +3,25 @@ import { BAYER, disc, hexToRgb, mulberry32, noise2, pick, rect } from "./palette
 import type { PixelSceneInstance } from "./riverSunset";
 import { createDissolver, type Layer } from "./seasonDissolve";
 import type { Season } from "./seasons";
+import { stand, type Atlas, type Look } from "./sprites";
+
+// Sprites from the karsiori CC0 packs (see sprites.ts), chosen per season.
+const LOOK: Record<Season, Look> = { summer: "none", autumn: "none", winter: "frost" };
+const BUSHES: Record<Season, string[]> = {
+  summer: ["bp-bush-2-green", "bp-bush-4-green", "bp-bush-3-green", "bp-bush-14-green", "fp-bush-1-green", "bp-bush-7-green"],
+  autumn: ["bp-bush-2-red", "bp-bush-4-red", "bp-bush-3-red", "bp-bush-14-red", "fp-bush-1-red", "bp-bush-7-red"],
+  winter: ["bp-bush-2-green", "bp-bush-4-green", "bp-bush-3-green", "bp-bush-14-green", "bp-bush-1-green", "bp-bush-7-green"],
+};
+const FERNS: Record<Season, string[]> = {
+  summer: ["fp-flower-13-colorful", "fp-flower-13-pink", "fp-flower-13-yellow"],
+  autumn: ["fp-flower-13-yellow", "fp-flower-13-yellow"],
+  winter: ["fp-flower-13-pink"],
+};
+const BLOOMS: Record<Season, string[]> = {
+  summer: ["fp-flower-11-pink", "fp-flower-11-yellow", "fp-flower-12-pink", "fp-flower-3-blue", "fp-flower-4-pink", "fp-flower-1-blue", "fp-flower-1-yellow"],
+  autumn: ["fp-flower-11-yellow", "fp-flower-12-yellow", "fp-flower-3-red", "fp-flower-1-red"],
+  winter: ["fp-flower-11-pink", "fp-flower-3-blue"],
+};
 
 // A still forest pond ringed by pines. Summer is green with lily pads and
 // fireflies, autumn is amber with drifting leaves, and winter turns the same
@@ -54,7 +73,7 @@ const PALS: Record<Season, Pal> = {
     snow: "#f4f8ff",
     far: ["#6a7fa8", "#8fa3c8"],
     ground: ["#9aaed4", "#b8c8e6", "#d4e0f4", "#f0f5fd"],
-    water: ["#7aa0c8", "#a3c3e0", "#cfe3f2", "#f2f9ff"],
+    water: ["#4f79b0", "#7ea4d0", "#b0cde8", "#e6f2fc"],
     rim: "#ffffff",
     pad: ["#cfe3f2", "#ffffff"],
     part: "#ffffff",
@@ -64,7 +83,7 @@ const PALS: Record<Season, Pal> = {
 
 const rgbs = (a: readonly string[]) => a.map(hexToRgb);
 
-export function createForestPond(W: number, H: number, initial: Season): PixelSceneInstance {
+export function createForestPond(W: number, H: number, initial: Season, atlas: Atlas | null = null): PixelSceneInstance {
   const u = H / 135;
   const hz = Math.round(H * 0.4);
   // keep the pond clear of the left edge on wide screens, where the gate/page card sits
@@ -120,12 +139,15 @@ export function createForestPond(W: number, H: number, initial: Season): PixelSc
           // water: darker in the middle, bright rim, vertical sky reflection bands
           const depth = 1 - e;
           let v = 0.6 + depth * 1.4 + (y > py ? 0.5 : 0) - vg * 0.8;
-          if (S === "winter") v = 2 + noise2(x / (9 * u), y / (2 * u)) * 2 - e * 1.2;
+          // frozen: pale in the middle, deeper blue towards the edge so the pond reads against the snow
+          if (S === "winter") v = 2.7 + noise2(x / (9 * u), y / (2 * u)) * 1.6 - e * 2.3;
           else v += noise2(x / (6 * u), y / (1.5 * u)) * 1.2;
           rgb = WA[pick(WA.length, v, x, y)];
         } else {
           const n = noise2(x / (6 * u), y / (4 * u));
-          const v = 1 + n * 2 + Math.pow(1 - (y - hz) / (H - hz), 2) - vg * 1.6;
+          // patches of sunlight coming down between the pines
+          const sun = noise2(x / (13 * u), y / (8 * u) + 5) > 0.64 ? 1 : 0;
+          const v = 1 + n * 2 + Math.pow(1 - (y - hz) / (H - hz), 2) - vg * 1.6 + sun;
           rgb = GR[pick(GR.length, v, x, y)];
         }
         const o = (y * W + x) * 4;
@@ -197,6 +219,36 @@ export function createForestPond(W: number, H: number, initial: Season): PixelSc
       [0.84, 0.72, 70, 29],
     ];
     trees.forEach(([fx, fy, h, w]) => pine(c, P, Math.round(W * fx), Math.round(H * fy), Math.round(h * u), Math.round(w * u)));
+
+    // bushes, ferns and flowers round the bank, drawn back to front
+    if (atlas) {
+      const sr = mulberry32(0xbeef7); // same every season
+      const items: { y: number; cv: HTMLCanvasElement; x: number }[] = [];
+      const push = (keys: string[], x: number, y: number) => {
+        if (!keys.length) return;
+        const cv = atlas.get(keys[Math.floor(sr() * keys.length)], LOOK[S]);
+        if (cv && cv.width < W * 0.34) items.push({ y, cv, x });
+      };
+      // along the back and sides of the pond
+      for (let i = 0; i < 16; i++) {
+        const ang = Math.PI * (1 + (i + sr() * 0.6) / 16); // the upper half of the ellipse
+        const x = Math.round(px + Math.cos(ang) * rx * (1.02 + sr() * 0.1));
+        const y = Math.round(py + Math.sin(ang) * ry * 0.95);
+        // mostly low blooms and bushes; a fern now and then
+        push(i % 6 === 0 ? FERNS[S] : i % 2 ? BUSHES[S] : BLOOMS[S], x, y);
+      }
+      // scattered flowers on the grass, but not in the water
+      const area = (W * H) / 61200;
+      for (let i = 0; i < Math.round(26 * area); i++) {
+        const x = Math.round(sr() * W);
+        const y = Math.round(hz + 6 + sr() * (H - hz - 8));
+        if (inPond(x, y) > 1.25) push(BLOOMS[S], x, y);
+      }
+      // big bushes in the two bottom corners
+      push(BUSHES[S], Math.round(W * 0.09), H - 2);
+      push(BUSHES[S], Math.round(W * 0.93), H - 1);
+      items.sort((a, b) => a.y - b.y).forEach((it) => stand(c, it.cv, it.x, it.y));
+    }
 
     // reflections: faint dark columns where the near pines would mirror
     if (S !== "winter") {
