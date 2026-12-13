@@ -44,7 +44,7 @@ export async function PUT(request: Request) {
 
     if (!isBgMode(mode)) {
       return NextResponse.json(
-        { error: "background.mode must be one of theme, preset, custom, auto" },
+        { error: "background.mode must be one of theme, preset, custom, auto, pixel, meadow, forest" },
         { status: 400 },
       );
     }

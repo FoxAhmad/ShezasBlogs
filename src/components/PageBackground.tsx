@@ -1,4 +1,6 @@
 import { Fireflies } from "@/components/Fireflies";
+import { PagePixel } from "@/components/scenes/PagePixel";
+import { seasonForDate } from "@/components/scenes/seasons";
 import { Starfield } from "@/components/Starfield";
 import { resolveBackground } from "@/lib/settings";
 
@@ -6,8 +8,13 @@ import { resolveBackground } from "@/lib/settings";
 // Layering (back to front): the image (or the body's night-sky gradient when
 // there's none) -> optional legibility scrim -> starfield -> generated
 // mountains (theme mode only). The starfield always renders on top.
+// In "pixel" mode the animated pixel scene replaces all of that.
 export async function PageBackground() {
   const bg = await resolveBackground();
+
+  if (bg.pixel) {
+    return <PagePixel scene={bg.pixel} defaultSeason={seasonForDate()} />;
+  }
 
   return (
     <div className="page-bg" aria-hidden="true">

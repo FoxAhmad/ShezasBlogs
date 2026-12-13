@@ -1172,6 +1172,48 @@ function well(): Cv {
   });
 }
 
+// A stone archway with a tiny painted view of one of the pixel-art scenes
+// inside it. Walk up and step in to open that scene full screen.
+function portal(skyT: string, skyB: string, gnd: string, gndL: string, tree: string, sun: string): Cv {
+  return mk(36, 46, (c) => {
+    ell(c, P.shadow, 18, 45, 15, 1);
+    const inArch = (x: number, y: number, pad: number) =>
+      y >= 18 ? x >= 1 + pad && x <= 34 - pad : ((x - 17.5) / (17 - pad)) ** 2 + ((y - 18) / (14 - pad)) ** 2 <= 1;
+    for (let y = 3; y <= 44; y++) {
+      for (let x = 0; x < 36; x++) {
+        if (inArch(x, y, 0)) R(c, P.out, x, y, 1, 1);
+        if (inArch(x, y, 1)) R(c, x < 13 ? P.stoneL : x > 27 ? P.stoneD : P.stone, x, y, 1, 1);
+      }
+    }
+    // stone courses
+    for (let y = 24; y < 44; y += 5) {
+      R(c, P.stoneD, 2, y, 4, 1);
+      R(c, P.stoneD, 30, y, 4, 1);
+    }
+    // the view through the arch
+    for (let y = 6; y <= 43; y++) {
+      for (let x = 6; x <= 29; x++) {
+        const open = y >= 18 ? true : ((x - 17.5) / 11.5) ** 2 + ((y - 18) / 12) ** 2 <= 1;
+        if (!open) continue;
+        let col = skyT;
+        if (y >= 33) col = (x + y) & 1 && y < 36 ? gndL : gnd;
+        else if (y >= 26) col = (x + y) & 1 && y < 29 ? skyT : skyB;
+        else if (y >= 21) col = skyB;
+        R(c, col, x, y, 1, 1);
+      }
+    }
+    R(c, sun, 12, 13, 3, 3);
+    for (let i = 0; i < 9; i++) R(c, tree, 23 - Math.floor(i / 2), 24 + i, 1 + Math.floor(i / 2) * 2, 1);
+    R(c, tree, 23, 33, 1, 3);
+    // keystone
+    R(c, P.out, 14, 3, 8, 6);
+    R(c, P.gold, 15, 4, 6, 4);
+    R(c, P.goldL, 16, 4, 4, 1);
+    // step
+    R(c, P.stoneD, 3, 44, 30, 1);
+  });
+}
+
 export function palaceProps(): Record<string, Cv | Cv[]> {
   const kn = knightSprite();
   return {
@@ -1211,6 +1253,9 @@ export function palaceProps(): Record<string, Cv | Cv[]> {
     grandWardrobe: grandWardrobe(),
     f_stage: stagePlatform(),
     jar: jar(),
+    portalWillow: portal("#2b8fa0", "#8fd0c0", "#2f6b34", "#68a94a", "#143f2e", "#fff6c8"),
+    portalMeadow: portal("#8fd0ee", "#f2f6dc", "#46893f", "#8fc85c", "#2f6b34", "#fff6c8"),
+    portalForest: portal("#1b3a5a", "#4f7fa0", "#245a30", "#33793a", "#0e2a20", "#e8f0ff"),
     barrel: barrel(),
     crate: crate(),
     stall: stall(),

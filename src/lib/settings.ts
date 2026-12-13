@@ -74,6 +74,8 @@ export type ResolvedBackground = {
   src: string | null;
   scrim: boolean;
   mountains: boolean;
+  // which animated pixel scene to draw instead of an image (see PagePixel)
+  pixel: "willow" | "meadow" | "forest" | null;
 };
 
 export async function resolveBackground(
@@ -81,17 +83,20 @@ export async function resolveBackground(
 ): Promise<ResolvedBackground> {
   const { mode, preset, custom } = await getBackgroundConfig();
 
+  if (mode === "pixel" || mode === "meadow" || mode === "forest") {
+    return { src: null, scrim: false, mountains: false, pixel: mode === "pixel" ? "willow" : mode };
+  }
   if (mode === "custom" && custom) {
-    return { src: custom, scrim: true, mountains: false };
+    return { src: custom, scrim: true, mountains: false, pixel: null };
   }
   if (mode === "preset") {
     const p = getBgPreset(preset);
-    if (p) return { src: p.src, scrim: !p.dark, mountains: false };
+    if (p) return { src: p.src, scrim: !p.dark, mountains: false, pixel: null };
   }
   if (mode === "auto") {
     const p = autoPresetForHour(now.getHours());
-    return { src: p.src, scrim: !p.dark, mountains: false };
+    return { src: p.src, scrim: !p.dark, mountains: false, pixel: null };
   }
   // "theme" (or any unset/invalid combo): generated sky + mountains.
-  return { src: null, scrim: false, mountains: true };
+  return { src: null, scrim: false, mountains: true, pixel: null };
 }

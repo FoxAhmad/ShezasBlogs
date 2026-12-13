@@ -32,6 +32,7 @@ import type { RoomId, Scene } from "@/components/game/scenes";
 import { BoardEditor } from "@/components/game/BoardEditor";
 import { CookingGame } from "@/components/game/CookingGame";
 import { FishingGame } from "@/components/game/FishingGame";
+import { ScenePortal, type PortalScene } from "@/components/game/ScenePortal";
 import { Library } from "@/components/game/Library";
 import { PianoModal } from "@/components/game/PianoModal";
 import { TvModal } from "@/components/game/TvModal";
@@ -227,6 +228,7 @@ export function GameWorld({
   const [cookIdx, setCookIdx] = useState<number | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [fishing, setFishing] = useState(false);
+  const [portalScene, setPortalScene] = useState<PortalScene | null>(null);
   const [tvOpen, setTvOpen] = useState(false);
   const [tvChannel, setTvChannel] = useState(1);
   const [pianoOpen, setPianoOpen] = useState(false);
@@ -992,6 +994,11 @@ export function GameWorld({
       if (what.startsWith("board:")) {
         const id = what.slice(6);
         if (isBoardId(id)) openPopup(() => setEditBoard(id));
+        return;
+      }
+      if (what.startsWith("scene:")) {
+        const id = what.slice(6);
+        if (id === "willow" || id === "meadow" || id === "forest") openPopup(() => setPortalScene(id));
         return;
       }
       switch (what) {
@@ -2162,6 +2169,18 @@ export function GameWorld({
         while (ai < actors.length && o.y > actors[ai].y) actors[ai++].draw();
         const cv = spriteFor(o.key, o.interact);
         ctx.drawImage(cv, Math.round(o.x - cv.width / 2), Math.round(o.y - cv.height));
+        if (o.key.startsWith("portal") && !reduceMotion) {
+          // a few motes of light drifting up inside the arch
+          const px = Math.round(o.x - cv.width / 2);
+          const py = Math.round(o.y - cv.height);
+          ctx.fillStyle = "#ffffff";
+          for (let k = 0; k < 4; k++) {
+            const ph = (t * 0.35 + k * 0.27 + o.x * 0.013) % 1;
+            ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+            ctx.fillRect(px + 10 + k * 5 + Math.round(Math.sin(t + k) * 1.5), py + 40 - Math.round(ph * 28), 1, 1);
+          }
+          ctx.globalAlpha = 1;
+        }
         if (o.key === "home") {
           // golden light on the palace: glowing windows and door, twinkling fairy lights
           const left = Math.round(o.x - cv.width / 2);
@@ -2277,6 +2296,7 @@ export function GameWorld({
             else if (o.key === "jukebox") pool(o.x, o.y - 14, 24, 0.9, "255,204,90");
             else if (o.key === "stall") pool(o.x, o.y - 18, 28, 0.9, "255,206,110");
             else if (o.key === "well") pool(o.x, o.y - 12, 20, 0.7, "255,204,90");
+            else if (o.key.startsWith("portal")) pool(o.x, o.y - 22, 26, 0.85, "170,225,255");
             else if (o.key === "jar" && (s.jars[o.interact ?? ""] ?? 0) < performance.now())
               pool(o.x, o.y - (o.lift ?? 0) - 7, 16, 1, "255,214,100");
             else if (o.key === "home") {
@@ -2825,6 +2845,7 @@ export function GameWorld({
 
       {libraryOpen && <Library onClose={() => closePopup(() => setLibraryOpen(false))} onSound={playSound} />}
       {fishing && <FishingGame onClose={() => closePopup(() => setFishing(false))} onSound={playSound} />}
+      {portalScene && <ScenePortal scene={portalScene} onClose={() => closePopup(() => setPortalScene(null))} />}
       {tvOpen && (
         <TvModal
           channel={tvChannel}

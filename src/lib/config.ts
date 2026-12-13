@@ -43,7 +43,9 @@ export function isTitleStyle(value: unknown): value is TitleStyle {
 //   preset = one of the bundled BG_PRESETS
 //   custom = an uploaded image URL
 //   auto   = a preset chosen by the current time of day
-export type BgMode = "theme" | "preset" | "custom" | "auto";
+//   pixel  = the animated pixel-art willow lake (summer / autumn / winter)
+//  meadow  = the animated pixel-art flower meadow picnic (same seasons)
+export type BgMode = "theme" | "preset" | "custom" | "auto" | "pixel" | "meadow" | "forest";
 
 export const DEFAULT_BG_MODE: BgMode = "theme";
 
@@ -52,7 +54,10 @@ export function isBgMode(value: unknown): value is BgMode {
     value === "theme" ||
     value === "preset" ||
     value === "custom" ||
-    value === "auto"
+    value === "auto" ||
+    value === "pixel" ||
+    value === "meadow" ||
+    value === "forest"
   );
 }
 

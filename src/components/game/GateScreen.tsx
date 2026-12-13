@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Art } from "@/components/game/art";
 import {
   DEFAULT_CHOICE,
@@ -12,6 +13,12 @@ import {
   type Choice,
 } from "@/components/game/characters";
 import { cleanName, MAX_NAME, nameProblem } from "@/components/game/names";
+
+// The animated sunset behind the first entry screen. Loaded on the client only,
+// so it never slows the first paint of the page.
+const PixelScene = dynamic(() => import("@/components/scenes/PixelScene").then((m) => m.PixelScene), {
+  ssr: false,
+});
 
 const CHAR_KEY = "trail-character";
 const OWNER_CHAR_KEY = "trail-owner-character";
@@ -147,7 +154,17 @@ export function GateScreen({
   };
 
   return (
-    <div className="g-gate" role="dialog" aria-modal="true" aria-label="Welcome">
+    <div
+      className={`g-gate${relogin ? "" : " g-gate-scenic"}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome"
+    >
+      {!relogin && (
+        <div className="g-gate-scene" aria-hidden="true">
+          <PixelScene />
+        </div>
+      )}
       <div className="g-gate-card">
         <p className="g-gate-kicker">the writings of</p>
         <h1 className="g-gate-title">Sheza&apos;s Town</h1>

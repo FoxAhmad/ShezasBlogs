@@ -252,6 +252,35 @@ export function buildWorld(stops: Stop[], adminHouse = false, canEdit = false): 
   for (const [fx, fy] of [[15, 12], [16, 13], [27, 13], [30, 9], [12, 11], [33, 11], [9, 11], [14, 11]])
     place(`flower${(fx + fy) % 4}`, fx + 0.5, fy);
 
+  // ---- scene portals: three stone arches on the way up the trail. Walk to one
+  // and step in to see a full-screen pixel-art scene. ----
+  const PORTALS = [
+    { id: "willow", key: "portalWillow", label: "Willow Lake", verb: "Step into Willow Lake", row: 16, side: 1 },
+    { id: "meadow", key: "portalMeadow", label: "Flower Meadow", verb: "Step into the Flower Meadow", row: 19, side: -1 },
+    { id: "forest", key: "portalForest", label: "Forest Pond", verb: "Step into the Forest Pond", row: 22, side: 1 },
+  ];
+  for (const p of PORTALS) {
+    const pc = Math.round(pathCenter(p.row) + p.side * 3.8);
+    place(p.key, pc + 0.5, p.row, {
+      blockTiles: [[pc - 1, p.row], [pc, p.row], [pc + 1, p.row]],
+      interact: `scene:${p.id}`,
+    });
+    reserve(pc - 3, p.row - 3, pc + 3, p.row + 1);
+    interacts.push({
+      id: `scene:${p.id}`,
+      kind: "act",
+      act: `scene:${p.id}`,
+      label: p.label,
+      verb: p.verb,
+      signX: (pc + 0.5) * T,
+      signY: (p.row + 1) * T,
+      spotX: pathCenter(p.row) * T,
+      spotY: (p.row + 1) * T,
+      hitDy: 20,
+      hitR: 24,
+    });
+  }
+
   // ---- posts ----
   stops.forEach((s, i) => {
     const row = R0 + i * GAP;

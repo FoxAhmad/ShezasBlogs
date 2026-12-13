@@ -728,6 +728,20 @@ body.game-lock {
   font-family: var(--font-pixelify), monospace;
   touch-action: pan-y;
 }
+/* First-visit entry screen: a pixel sunset instead of the dark green scrim. */
+.g-gate-scenic {
+  background: rgba(23, 12, 51, 0.18);
+}
+.g-gate-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.g-gate-scenic .g-gate-card {
+  position: relative;
+  z-index: 1;
+}
 .g-gate-card {
   width: min(440px, 100%);
   padding: 22px 22px 18px;

@@ -11,6 +11,9 @@ const MODES: { value: BgMode; label: string; hint: string }[] = [
   { value: "preset", label: "Preset", hint: "Pick a bundled scene" },
   { value: "custom", label: "Upload", hint: "Use your own image" },
   { value: "auto", label: "Auto (time of day)", hint: "Changes through the day" },
+  { value: "pixel", label: "Pixel willow", hint: "Animated lake scene with seasons" },
+  { value: "meadow", label: "Pixel meadow", hint: "Animated flower-meadow picnic with seasons" },
+  { value: "forest", label: "Pixel forest pond", hint: "Pines round a pond that freezes in winter" },
 ];
 
 export function BackgroundPicker({ current }: { current: BackgroundConfig }) {
@@ -43,7 +46,7 @@ export function BackgroundPicker({ current }: { current: BackgroundConfig }) {
   function chooseMode(next: BgMode) {
     setMode(next);
     // Theme and auto are complete on their own; preset/custom wait for a pick.
-    if (next === "theme" || next === "auto") {
+    if (next === "theme" || next === "auto" || next === "pixel" || next === "meadow" || next === "forest") {
       save({ mode: next, preset, custom });
     } else if (next === "preset" && preset) {
       save({ mode: "preset", preset, custom });
@@ -172,6 +175,19 @@ export function BackgroundPicker({ current }: { current: BackgroundConfig }) {
           The background follows the clock: <strong>Bright Day</strong> from 9am–5pm,{" "}
           <strong>Sunset Ridge</strong> around dawn and dusk, and{" "}
           <strong>Starlit Night</strong> overnight.
+        </p>
+      )}
+
+      {/* Pixel scene info */}
+      {(mode === "pixel" || mode === "meadow" || mode === "forest") && (
+        <p className="mt-6 text-sm text-foreground/60">
+          {mode === "pixel"
+            ? "An animated pixel-art lake with a willow and a swing."
+            : mode === "meadow"
+              ? "An animated pixel-art flower meadow with a picnic blanket, a book, tea and a cat."
+              : "An animated pixel-art forest pond: pines, lily pads and fireflies, with the pond freezing and the trees snowing over in winter."}{" "}
+          It starts in the season of the year, and visitors can switch between summer, autumn
+          and winter with the small buttons in the bottom-left corner.
         </p>
       )}
 
