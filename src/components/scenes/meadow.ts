@@ -1,4 +1,5 @@
 import { createEffects, type FxPal, type Weather } from "./effects";
+import { placeHeroes, type HeroSheet, type Slot } from "./hero";
 import { disc, hash, hexToRgb, mulberry32, noise2, pick, rect } from "./palette";
 import type { PixelSceneInstance } from "./riverSunset";
 import { createDissolver, type Layer } from "./seasonDissolve";
@@ -326,6 +327,14 @@ export function createMeadow(W: number, H: number, initial: Season, atlas: Atlas
 
   const fx = createEffects(W, H, hz, () => hz); // no lake: fish and splashes stay out
   let weather: Weather = { rain: false };
+  let heroes: readonly HeroSheet[] = [];
+  // spots: the first lies back on the blanket; the others stand in the flowers
+  const spots: Slot[] = [
+    { x: Math.round(cx + 20 * u), y: Math.round(cy + 4 * u), pose: "lie" },
+    { x: Math.round(W * 0.62), y: Math.round(H * 0.9), pose: "front" },
+    { x: Math.round(W * 0.82), y: Math.round(H * 0.86), pose: "back" },
+    { x: Math.round(W * 0.46), y: Math.round(H * 0.95), pose: "front" },
+  ];
 
   const fxPal = (P: Pal): FxPal => ({
     far: P.hillFar,
@@ -341,6 +350,9 @@ export function createMeadow(W: number, H: number, initial: Season, atlas: Atlas
     setSeason: (s, instant) => dissolve.set(s, instant),
     setWeather(next) {
       weather = next;
+    },
+    setHeroes(sheets) {
+      heroes = sheets;
     },
     draw(ctx, t) {
       const S = dissolve.paint(ctx, t);
@@ -391,6 +403,9 @@ export function createMeadow(W: number, H: number, initial: Season, atlas: Atlas
       }
       const flick = Math.round(Math.sin(t * 2.2) * 1.2);
       rect(ctx, catX + 14 * sc, catY + (9 + flick) * sc, sc, sc, CAT_COL.d);
+
+      // you lie back on the blanket, dozing; anyone else here stands among the flowers
+      placeHeroes(ctx, heroes, spots, t);
 
       // bees (not in winter)
       if (S !== "winter") {

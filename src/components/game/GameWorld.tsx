@@ -33,6 +33,7 @@ import { BoardEditor } from "@/components/game/BoardEditor";
 import { CookingGame } from "@/components/game/CookingGame";
 import { FishingGame } from "@/components/game/FishingGame";
 import { ScenePortal, type PortalScene } from "@/components/game/ScenePortal";
+import { portalCode } from "@/components/game/scenes";
 import { Library } from "@/components/game/Library";
 import { PianoModal } from "@/components/game/PianoModal";
 import { TvModal } from "@/components/game/TvModal";
@@ -229,6 +230,8 @@ export function GameWorld({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [fishing, setFishing] = useState(false);
   const [portalScene, setPortalScene] = useState<PortalScene | null>(null);
+  const [portalHeroes, setPortalHeroes] = useState<CanvasImageSource[]>([]);
+  const [portalOthers, setPortalOthers] = useState(0);
   const [tvOpen, setTvOpen] = useState(false);
   const [tvChannel, setTvChannel] = useState(1);
   const [pianoOpen, setPianoOpen] = useState(false);
@@ -272,6 +275,18 @@ export function GameWorld({
     ground: Ground;
     roomBgs: Record<RoomId, HTMLCanvasElement>;
   } | null>(null);
+  const assetsRef = useRef<typeof assets>(null);
+  useEffect(() => {
+    assetsRef.current = assets;
+  }, [assets]);
+  // The walking sheet for a character (shirt colour, and the owner's hair colour).
+  const walkSheet = useCallback((kind: string, tint: number, hairColor: number): CanvasImageSource | null => {
+    const sheets = assetsRef.current?.art.chars[kind] ?? assetsRef.current?.art.chars.farmer;
+    const base = sheets?.[tint] ?? sheets?.[0];
+    if (!base) return null;
+    return kind === "farmer" ? hairSheet(base, hairColor) : base;
+  }, []);
+
   const [scene, setScene] = useState<Scene>("out");
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -321,6 +336,7 @@ export function GameWorld({
     dayShift: 0, // seconds: sleeping skips your own view of the clock ahead
     timeLabel: "☀️ Day",
     reading: initialInteract?.slug ?? "",
+    portal: 0, // which arch scene you are in (see PORTAL_ORDER), 0 = on the trail
     heartT: -99,
     // multiplayer / superadmin
     admin: false,
@@ -471,6 +487,35 @@ export function GameWorld({
       setMpOn(false);
     };
   }, [gate, admin, owner, showToast]);
+
+  // While you are in an arch scene, keep the list of who is there up to date.
+  useEffect(() => {
+    if (!portalScene) return;
+    const code = portalCode(portalScene);
+    let last = "";
+    const id = setInterval(() => {
+      const mp = mpRef.current;
+      const me = g.current.me;
+      const mine = { key: mp?.selfId ?? "me", sheet: walkSheet(me.kind, g.current.admin ? 0 : me.tint, g.current.owner ? g.current.style.hairColor : 0) };
+      const here = [mine];
+      for (const [cid, r] of mp?.remotes ?? []) {
+        if (r.portal !== code) continue;
+        const kind = r.admin ? "fox" : isKind(r.kind) ? r.kind : "farmer";
+        here.push({ key: cid.slice(cid.indexOf(":") + 1), sheet: walkSheet(kind, r.admin ? 0 : r.tint, r.owner ? r.hairColor : 0) });
+      }
+      // the same order for everyone, so each person sees the same arrangement
+      here.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+      const key = here.map((h) => h.key).join("|");
+      if (key === last) return;
+      last = key;
+      setPortalHeroes(here.flatMap((h) => (h.sheet ? [h.sheet] : [])));
+      setPortalOthers(here.length - 1);
+    }, 800);
+    return () => {
+      clearInterval(id);
+      setPortalOthers(0);
+    };
+  }, [portalScene, walkSheet]);
 
   const unstick = useCallback(() => {
     const s = g.current;
@@ -998,7 +1043,15 @@ export function GameWorld({
       }
       if (what.startsWith("scene:")) {
         const id = what.slice(6);
-        if (id === "willow" || id === "meadow" || id === "forest") openPopup(() => setPortalScene(id));
+        if (id === "willow" || id === "meadow" || id === "forest") {
+          // your own character comes along (same shirt and hair as on the trail),
+          // and everyone else who steps into the same scene appears with you
+          const me = g.current.me;
+          const mine = walkSheet(me.kind, g.current.admin ? 0 : me.tint, g.current.owner ? g.current.style.hairColor : 0);
+          setPortalHeroes(mine ? [mine] : []);
+          g.current.portal = portalCode(id);
+          openPopup(() => setPortalScene(id));
+        }
         return;
       }
       switch (what) {
@@ -1103,7 +1156,7 @@ export function GameWorld({
           break;
       }
     },
-    [fadeTo, switchScene, showToast, openPopup, spillJar],
+    [fadeTo, switchScene, showToast, openPopup, spillJar, walkSheet],
   );
 
   const activate = useCallback(
@@ -1623,6 +1676,7 @@ export function GameWorld({
           moving: s.moving,
           fly: s.fly,
           scene: s.scene,
+          portal: s.portal,
           outfit: s.owner ? s.style.outfit : 0,
           hairStyle: s.owner ? s.style.hairStyle : 0,
           hairColor: s.owner ? s.style.hairColor : 0,
@@ -1960,7 +2014,7 @@ export function GameWorld({
         });
       }
       for (const r of mpRef.current?.remotes.values() ?? []) {
-        if (r.scene !== s.scene) continue;
+        if (r.scene !== s.scene || r.portal > 0) continue; // inside an arch scene: not on the trail
         actors.push({
           y: r.fly ? 1e9 : r.y,
           draw: () =>
@@ -2039,7 +2093,7 @@ export function GameWorld({
           sx > -80 && sx < canvas.width + 80 && sy > -80 && sy < canvas.height + 120;
         const nowMs = Date.now();
         for (const r of mpRef.current?.remotes.values() ?? []) {
-          if (r.scene !== s.scene) continue;
+          if (r.scene !== s.scene || r.portal > 0) continue;
           const sx = (r.x - s.camX) * S;
           const rk: CharKind = r.admin ? "fox" : isKind(r.kind) ? r.kind : "farmer";
           const sy = (r.y - 30 + HEAD_TOP[rk] - 14 - flyLift(r.fly) - s.camY) * S;
@@ -2845,7 +2899,19 @@ export function GameWorld({
 
       {libraryOpen && <Library onClose={() => closePopup(() => setLibraryOpen(false))} onSound={playSound} />}
       {fishing && <FishingGame onClose={() => closePopup(() => setFishing(false))} onSound={playSound} />}
-      {portalScene && <ScenePortal scene={portalScene} onClose={() => closePopup(() => setPortalScene(null))} />}
+      {portalScene && (
+        <ScenePortal
+          scene={portalScene}
+          heroes={portalHeroes}
+          others={portalOthers}
+          onClose={() =>
+            closePopup(() => {
+              g.current.portal = 0;
+              setPortalScene(null);
+            })
+          }
+        />
+      )}
       {tvOpen && (
         <TvModal
           channel={tvChannel}

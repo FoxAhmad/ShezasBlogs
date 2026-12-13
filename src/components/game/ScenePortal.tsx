@@ -25,7 +25,17 @@ const chip: React.CSSProperties = {
 
 // The pixel-art scene you step into from a stone portal on the trail:
 // full screen, with the season switch, rain, and a way back to the trail.
-export function ScenePortal({ scene, onClose }: { scene: PortalScene; onClose: () => void }) {
+export function ScenePortal({
+  scene,
+  onClose,
+  heroes,
+  others = 0,
+}: {
+  scene: PortalScene;
+  onClose: () => void;
+  heroes?: readonly CanvasImageSource[]; // walking sheets of everyone here, you first
+  others?: number; // how many other people are in the scene
+}) {
   const [season, setSeason] = useState<Season>(() => seasonForDate());
   const [rain, setRain] = useState(false);
 
@@ -60,11 +70,12 @@ export function ScenePortal({ scene, onClose }: { scene: PortalScene; onClose: (
     >
       <style>{"@keyframes scenein{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{ position: "absolute", inset: 0 }}>
-        <PixelScene scene={scene} season={season} rain={rain && season !== "winter"} fps={18} />
+        <PixelScene scene={scene} season={season} rain={rain && season !== "winter"} fps={18} heroes={heroes} />
       </div>
 
       <div style={{ ...chip, position: "absolute", top: 14, left: 14, padding: "6px 12px", fontSize: 15 }}>
         {TITLE[scene]}
+        {others > 0 && <span style={{ opacity: 0.8 }}>{` · ${others} other${others > 1 ? "s" : ""} here`}</span>}
       </div>
       <button
         type="button"

@@ -12,6 +12,7 @@ import {
   smooth,
 } from "./palette";
 import type { Weather } from "./effects";
+import type { HeroSheet } from "./hero";
 import type { Season } from "./seasons";
 
 // A river at sunset: a willow on the left bank with a swing, a low sun
@@ -30,6 +31,9 @@ export interface PixelSceneInstance {
   setSeason?(season: Season, instant?: boolean): void;
   // Weather drawn over the scene (rain for now).
   setWeather?(weather: Weather): void;
+  // The characters standing in some scenes: you first, then anyone else who is
+  // in the same scene (an empty list = nobody there).
+  setHeroes?(sheets: readonly HeroSheet[]): void;
 }
 
 // Water reuses sky colours (it reflects them), darker with depth.

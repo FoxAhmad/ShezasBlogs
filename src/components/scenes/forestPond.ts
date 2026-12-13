@@ -1,4 +1,5 @@
 import { createEffects, type FxPal, type Weather } from "./effects";
+import { placeHeroes, type HeroSheet, type Slot } from "./hero";
 import { BAYER, disc, hexToRgb, mulberry32, noise2, pick, rect } from "./palette";
 import type { PixelSceneInstance } from "./riverSunset";
 import { createDissolver, type Layer } from "./seasonDissolve";
@@ -274,6 +275,14 @@ export function createForestPond(W: number, H: number, initial: Season, atlas: A
 
   const fx = createEffects(W, H, hz, () => H);
   let weather: Weather = { rain: false };
+  let heroes: readonly HeroSheet[] = [];
+  // spots along the front bank, all looking out over the water
+  const spots: Slot[] = [
+    { x: Math.round(px - rx * 0.42), y: Math.round(py + ry * 1.02), pose: "back" },
+    { x: Math.round(px + rx * 0.42), y: Math.round(py + ry * 1.02), pose: "back" },
+    { x: Math.round(px), y: Math.round(py + ry * 1.1), pose: "back" },
+    { x: Math.round(px + rx * 0.82), y: Math.round(py + ry * 0.7), pose: "back" },
+  ];
 
   const fxPal = (P: Pal): FxPal => ({
     far: P.far,
@@ -290,9 +299,15 @@ export function createForestPond(W: number, H: number, initial: Season, atlas: A
     setWeather(next) {
       weather = next;
     },
+    setHeroes(sheets) {
+      heroes = sheets;
+    },
     draw(ctx, t) {
       const S = dissolve.paint(ctx, t);
       const P = PALS[S];
+
+      // visitors stand on the bank, backs to us, looking out over the water
+      placeHeroes(ctx, heroes, spots, t);
 
       // mist hanging low over the water
       wisps.forEach((m) => {

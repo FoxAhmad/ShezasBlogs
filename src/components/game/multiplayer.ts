@@ -7,7 +7,7 @@ import { cleanRemoteMessage, cleanRemoteName } from "@/components/game/names";
 // Nothing is stored: positions are broadcast only while a visitor is online.
 
 import { cleanPomoWire, type PomoWire } from "@/components/game/pomodoro";
-import { type Scene, sceneCode, sceneFromCode } from "@/components/game/scenes";
+import { type Scene, portalFromCode, sceneCode, sceneFromCode } from "@/components/game/scenes";
 import { cleanPlaced, isPaintId, type GalleryEvent } from "@/lib/galleryShared";
 import { HAIR_COLORS, HAIR_STYLES, OUTFITS } from "@/components/game/style";
 
@@ -31,6 +31,7 @@ export type Remote = {
   moving: boolean;
   fly: boolean;
   scene: Scene;
+  portal: number; // which arch scene they are in (see PORTAL_ORDER), 0 = on the trail
   seen: number; // ms timestamp of the last update
   walkT: number;
   emote: string | null;
@@ -49,6 +50,7 @@ export type MpState = {
   moving: boolean;
   fly: boolean;
   scene: Scene;
+  portal?: number; // which arch scene we are in, 0 or missing = on the trail
   read: string; // slug of the post being read, or empty
   outfit?: number;
   hairStyle?: number;
@@ -109,6 +111,7 @@ export type Multiplayer = {
   players: () => PlayerInfo[]; // everyone else who is online
   mute: (id: string, on: boolean) => void; // hide one player's chat and emotes (just for you)
   remotes: Map<string, Remote>;
+  selfId: string; // our id without the role prefix (the same prefix-less id others see)
   update: (dt: number) => void; // smooth the remotes toward their targets
   send: (s: MpState) => void; // call every frame; throttled inside
   emote: (kind: string) => void;
@@ -185,6 +188,7 @@ export function connectMultiplayer(opts: {
         moving: false,
         fly: false,
         scene: "out",
+        portal: 0,
         seen: Date.now(),
         walkT: 0,
         emote: null,
@@ -217,7 +221,7 @@ export function connectMultiplayer(opts: {
       await channel.subscribe("p", (msg) => {
         const cid = msg.clientId;
         if (!cid || cid === me()) return;
-        const d = msg.data as { x: number; y: number; d: number; m: number; f: number; s: number; r?: string; o?: number; hs?: number; hc?: number };
+        const d = msg.data as { x: number; y: number; d: number; m: number; f: number; s: number; z?: number; r?: string; o?: number; hs?: number; hc?: number };
         if (typeof d?.x !== "number" || typeof d?.y !== "number") return;
         const r = upsert(cid);
         r.tx = d.x;
@@ -230,6 +234,7 @@ export function connectMultiplayer(opts: {
         r.moving = d.m === 1;
         r.fly = d.f === 1;
         r.scene = sceneFromCode(d.s);
+        r.portal = portalFromCode(d.z);
         r.reading = typeof d.r === "string" ? d.r.slice(0, 80) : "";
         const idx = (v: unknown, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < max ? v : 0);
         r.outfit = idx(d.o, OUTFITS.length);
@@ -375,6 +380,7 @@ export function connectMultiplayer(opts: {
 
   return {
     remotes,
+    selfId: opts.id,
     players() {
       const now = Date.now();
       return [...members].map((id) => ({
@@ -415,7 +421,7 @@ export function connectMultiplayer(opts: {
     send(s) {
       if (!connected()) return;
       const now = performance.now();
-      const key = `${Math.round(s.x)},${Math.round(s.y)},${s.dir},${s.moving ? 1 : 0},${s.fly ? 1 : 0},${s.scene},${s.read},${s.outfit ?? 0},${s.hairStyle ?? 0},${s.hairColor ?? 0}`;
+      const key = `${Math.round(s.x)},${Math.round(s.y)},${s.dir},${s.moving ? 1 : 0},${s.fly ? 1 : 0},${s.scene},${s.portal ?? 0},${s.read},${s.outfit ?? 0},${s.hairStyle ?? 0},${s.hairColor ?? 0}`;
       const changed = key !== lastKey;
       // while moving: about 8 updates a second; idle: a heartbeat every 4s
       if (changed ? now - lastSent < 120 : now - lastSent < 4000) return;
@@ -429,6 +435,7 @@ export function connectMultiplayer(opts: {
           m: s.moving ? 1 : 0,
           f: s.fly ? 1 : 0,
           s: sceneCode(s.scene),
+          z: s.portal ?? 0,
           r: s.read,
           o: s.outfit ?? 0,
           hs: s.hairStyle ?? 0,

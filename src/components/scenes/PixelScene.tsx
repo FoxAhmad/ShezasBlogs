@@ -3,12 +3,14 @@
 import { useEffect, useRef } from "react";
 import { SKY } from "./palette";
 import { createForestPond } from "./forestPond";
+import type { HeroSheet } from "./hero";
 import { createMeadow } from "./meadow";
 import { createRiverSunset, type PixelSceneInstance } from "./riverSunset";
 import type { Season } from "./seasons";
 import { loadAtlas, type Atlas } from "./sprites";
 import { createWillow } from "./willowSeasons";
 
+const NO_HEROES: readonly HeroSheet[] = [];
 const STILL_T = 3.2; // the moment drawn for visitors who prefer reduced motion
 
 export type SceneName = "river-sunset" | "willow" | "meadow" | "forest";
@@ -46,18 +48,21 @@ export function PixelScene({
   rain = false,
   dim = 0,
   fps = 18,
+  heroes = NO_HEROES,
 }: {
   scene?: SceneName;
   season?: Season;
   rain?: boolean;
   dim?: number;
   fps?: number;
+  heroes?: readonly HeroSheet[]; // you first, then anyone else in the scene
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const cvs = useRef<HTMLCanvasElement>(null);
   const inst = useRef<PixelSceneInstance | null>(null);
   const seasonRef = useRef<Season>(season);
   const rainRef = useRef(rain);
+  const heroRef = useRef<readonly HeroSheet[]>(heroes);
   const reducedRef = useRef(false);
 
   useEffect(() => {
@@ -96,6 +101,7 @@ export function PixelScene({
       ctx.imageSmoothingEnabled = false;
       inst.current = makeScene(scene, W, H, seasonRef.current, atlas);
       inst.current.setWeather?.({ rain: rainRef.current });
+      inst.current.setHeroes?.(heroRef.current);
       paint(performance.now());
     };
 
@@ -162,6 +168,13 @@ export function PixelScene({
     inst.current?.setWeather?.({ rain });
     if (reducedRef.current) inst.current?.draw(cvs.current!.getContext("2d")!, STILL_T);
   }, [rain]);
+
+  // Characters arrive in (or leave) the scene.
+  useEffect(() => {
+    heroRef.current = heroes;
+    inst.current?.setHeroes?.(heroes);
+    if (reducedRef.current) inst.current?.draw(cvs.current!.getContext("2d")!, STILL_T);
+  }, [heroes]);
 
   return (
     <div

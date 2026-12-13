@@ -1,4 +1,5 @@
 import { createEffects, type Weather } from "./effects";
+import { placeHeroes, standing, type HeroSheet, type Slot } from "./hero";
 import { BAYER, disc, hash, hexToRgb, line, mulberry32, noise2, pick, rect } from "./palette";
 import type { PixelSceneInstance } from "./riverSunset";
 import type { Season } from "./seasons";
@@ -264,6 +265,13 @@ export function createWillow(W: number, H: number, initial: Season): PixelSceneI
 
   const fx = createEffects(W, H, hz, bankTop);
   let weather: Weather = { rain: false };
+  let heroes: readonly HeroSheet[] = [];
+  // the first character takes the swing; the others stand on the bank, looking at the lake
+  const bank: Slot[] = [
+    { x: Math.round(W * 0.66), y: Math.round(H * 0.93), pose: "back" },
+    { x: Math.round(W * 0.8), y: Math.round(H * 0.96), pose: "back" },
+    { x: Math.round(W * 0.54), y: Math.round(H * 0.97), pose: "back" },
+  ];
 
   let cur: Season = initial;
   let trans: { from: Season; to: Season; t0: number | null } | null = null;
@@ -280,6 +288,9 @@ export function createWillow(W: number, H: number, initial: Season): PixelSceneI
     H,
     setWeather(next) {
       weather = next;
+    },
+    setHeroes(sheets) {
+      heroes = sheets;
     },
     setSeason(next, instant) {
       const target = trans ? trans.to : cur;
@@ -364,11 +375,16 @@ export function createWillow(W: number, H: number, initial: Season): PixelSceneI
       const half = 3.5 * u;
       const e1: P2 = [sxw - half * px, syw - half * py];
       const e2: P2 = [sxw + half * px, syw + half * py];
+      // the visitor sits on the swing (drawn first, so the ropes and seat sit in front of them)
+      if (heroes[0]) standing(ctx, heroes[0], sxw, syw + 8, 4, 1);
       line(ctx, anchor[0] - 2 * u, anchor[1] + 1, e1[0], e1[1], P.rope);
       line(ctx, anchor[0] + 2 * u, anchor[1] + 1, e2[0], e2[1], P.rope);
       line(ctx, e1[0], e1[1] + 1, e2[0], e2[1] + 1, P.trunk[0]);
       line(ctx, e1[0], e1[1], e2[0], e2[1], P.seat);
       line(ctx, e1[0], e1[1] - 1, e2[0], e2[1] - 1, P.seatTop);
+
+      // anyone else in the scene stands on the bank
+      if (heroes.length > 1) placeHeroes(ctx, heroes.slice(1), bank, t);
 
       // particles by season: fireflies, falling leaves, snow
       if (S === "summer") {
